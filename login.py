@@ -4,6 +4,7 @@ from PIL import Image, ImageTk, ImageEnhance
 import psycopg2
 import bcrypt
 import re
+import os
 from main_menu import show_main_menu
 
 BG_DEEP_GREEN = "#03340f"
@@ -45,6 +46,13 @@ class RecordsApp:
         self.canvas = tk.Canvas(self.root, bg=BG_DEEP_GREEN, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self.draw_ui)
+        self.root.bind("<Return>", self.on_enter_pressed)
+
+    def on_enter_pressed(self, event):
+        if self.current_screen == "login":
+            self.handle_login()
+        elif self.current_screen == "signup":
+            self.handle_signup()
 
     def setup_background(self, width, height):
         try:
@@ -107,11 +115,12 @@ class RecordsApp:
             result = cur.fetchone()
             
             if result and bcrypt.checkpw(pwd.encode('utf-8'), result[0].encode('utf-8')):
-                messagebox.showinfo("Success", f"Welcome back, {user}!")
                 self.root.destroy() 
                 show_main_menu(user) 
             else:
                 messagebox.showerror("Error", "Invalid username or password.")
+                self.entries["login_pass"].delete(0, tk.END)
+                self.entries["login_pass"].focus_set()
                 
         except psycopg2.Error as e:
             messagebox.showerror("Database Error", f"Could not connect to database: {e}")
@@ -140,6 +149,9 @@ class RecordsApp:
 
         if pwd != confirm:
             messagebox.showerror("Error", "Passwords do not match!")
+            self.entries["signup_pass"].delete(0, tk.END)
+            self.entries["signup_confirm"].delete(0, tk.END)
+            self.entries["signup_pass"].focus_set()
             return
 
         hashed_pwd = bcrypt.hashpw(pwd.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')

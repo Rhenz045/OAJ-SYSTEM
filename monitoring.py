@@ -2,428 +2,501 @@ import customtkinter as ctk
 from PIL import Image
 import tkinter as tk
 from datetime import datetime
-import tkinter.font as tkFont
 import os
 import subprocess
 import sys
+import psycopg2
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("green")
 
-# COLORS
 BG_MAIN = "#107c14"
 BG_PANEL = "#03340f"
 BG_CARD = "#0b5d0e"
 GREEN_BORDER = "#1ea21e"
 BTN_GREEN = "#16a34a"
 
-# WINDOW
+DB_CONFIG = {
+    "dbname": "postgres",
+    "user": "postgres",
+    "password": "Radiant0412",
+    "host": "localhost",
+    "port": "5432"
+}
+
+live_search_popup = None
+selected_main_row = []
+
 app = ctk.CTk()
-app.title("RECORDS MONITORING SYSTEM")
+app.title("ID MONITORING SYSTEM")
 app.geometry("1200x950")
-app.resizable(False, False)
+app.resizable(True, True)
 app.configure(fg_color=BG_MAIN)
 
-# =====================================================
-# HEADER BAR
-# =====================================================
+display_name = "Admin"
+if len(sys.argv) > 1:
+    display_name = sys.argv[1]
+
 header = ctk.CTkFrame(app, fg_color=BG_PANEL, height=50)
-header.pack(fill="x", padx=10, pady=10)
+header.pack(fill="x", padx=10, pady=(10, 5))
 header.pack_propagate(False)
 
-# --- Title ---
-title = ctk.CTkLabel(
-    header,
-    text="RECORDS MONITORING SYSTEM",
-    font=("Arial", 20, "bold")
-)
+title = ctk.CTkLabel(header, text="ID MONITORING SYSTEM", font=("Arial", 20, "bold"))
 title.pack(side="left", padx=15)
 
-# --- User Section Frame ---
 user_frame = ctk.CTkFrame(header, fg_color=BG_PANEL)
 user_frame.pack(side="right", padx=15)
 
-# Username label
-username_label = ctk.CTkLabel(
-    user_frame, text="Anonymous na Baka", font=("Arial", 16))
-username_label.pack(side="left", padx=(0, 10))
+username_label = ctk.CTkLabel(user_frame, text=display_name, font=("Arial", 16))
+username_label.pack(side="left", padx=(0, 5))
 
-# Profile icon
-profile_path = os.path.join("assets", "profile_icon.png")
-profile_image = ctk.CTkImage(
-    light_image=Image.open(profile_path),
-    dark_image=Image.open(profile_path),
-    size=(30, 30)
-)
-profile_icon = ctk.CTkLabel(user_frame, image=profile_image, text="")
-profile_icon.pack(side="left", padx=(0, 10))
+def logout(*args):
+    app.destroy()
+    subprocess.Popen([sys.executable, "login.py"])
 
-# =====================================================
-# MAIN PANEL (BG_PANEL)
-# =====================================================
-container = ctk.CTkFrame(
-    app,
-    fg_color=BG_PANEL,
-    corner_radius=10
-)
+try:
+    profile_image = ctk.CTkImage(Image.open(os.path.join("assets", "profile_icon.png")), size=(25, 25))
+    profile_btn = ctk.CTkButton(user_frame, image=profile_image, text="", width=30, height=30, 
+                                fg_color="transparent", hover_color="#b91c1c", command=logout)
+    profile_btn.pack(side="left", padx=(0, 2))
+    
+    def on_enter(e):
+        username_label.configure(text="Logout", text_color="#ff4c4c")
+    def on_leave(e):
+        username_label.configure(text=display_name, text_color="white")
+        
+    profile_btn.bind("<Enter>", on_enter)
+    profile_btn.bind("<Leave>", on_leave)
+    
+except Exception:
+    profile_btn = ctk.CTkButton(user_frame, text="Logout", width=60, height=30, 
+                                fg_color="transparent", hover_color="#b91c1c", command=logout)
+    profile_btn.pack(side="left", padx=(0, 2))
+
+def go_home():
+    app.destroy()
+    subprocess.Popen([sys.executable, "main_menu.py", display_name])
+
+try:
+    home_icon_img = ctk.CTkImage(Image.open(os.path.join("assets", "home icon.png")), size=(25, 25))
+    home_btn = ctk.CTkButton(user_frame, text="", image=home_icon_img, width=30, height=30, fg_color="transparent", hover_color=BG_CARD, command=go_home)
+    home_btn.pack(side="left", padx=(0, 2))
+except Exception:
+    home_btn = ctk.CTkButton(user_frame, text="HOME", width=50, height=30, fg_color="transparent", hover_color=BG_CARD, command=go_home)
+    home_btn.pack(side="left", padx=(0, 2))
+
+container = ctk.CTkFrame(app, fg_color=BG_PANEL, corner_radius=10)
 container.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
-# =====================================================
-# OFFICE + SEARCH ROW
-# =====================================================
 top_section = ctk.CTkFrame(container, fg_color=BG_PANEL)
-top_section.pack(fill="x", padx=(5, 10), pady=10)
+top_section.pack(fill="x", padx=10, pady=10)
 
-# LEFT (LOGOS + TEXT) - simplified, no container
 logo_frame = ctk.CTkFrame(top_section, fg_color="transparent")
 logo_frame.pack(side="left", padx=0, pady=(10, 2))
 
-# load logos from asset folder
 try:
     hkp_image = ctk.CTkImage(Image.open(r"assets\hkp_logo.png"), size=(70, 70))
+    ctk.CTkLabel(logo_frame, image=hkp_image, text="").pack(side="left", padx=5)
 except Exception:
-    hkp_image = None
+    ctk.CTkLabel(logo_frame, text="HKP", font=("Arial", 16, "bold"), text_color="#ffd700").pack(side="left", padx=5)
+
 try:
     ooa_image = ctk.CTkImage(Image.open(r"assets\ooa_logo.png"), size=(70, 70))
-except Exception:
-    ooa_image = None
-
-if hkp_image:
-    ctk.CTkLabel(logo_frame, image=hkp_image, text="").pack(side="left", padx=5)
-else:
-    ctk.CTkLabel(logo_frame, text="HKP").pack(side="left", padx=5)
-
-if ooa_image:
     ctk.CTkLabel(logo_frame, image=ooa_image, text="").pack(side="left", padx=5)
-else:
-    ctk.CTkLabel(logo_frame, text="OOA").pack(side="left", padx=5)
+except Exception:
+    ctk.CTkLabel(logo_frame, text="OOA", font=("Arial", 16, "bold"), text_color="#1ea21e").pack(side="left", padx=5)
 
-# TEXT FRAME (next to logos) to hold two labels
 office_frame = ctk.CTkFrame(top_section, fg_color="transparent")
 office_frame.pack(side="left", padx=5, pady=(10, 2), expand=True, fill="x")
 
-# Office title (big, bold)
 office_title = ctk.CTkLabel(
     office_frame,
     text="OFFICE OF THE ADJUTANT, PHILIPPINE ARMY\nFort Andres Bonifacio, Taguig City",
-    font=("Arial", 20, "bold"),
+    font=("Arial", 17, "bold"),
     justify="left"
 )
 office_title.pack(anchor="w", pady=0)
 
-
-# RIGHT (LIVE SEARCH)
-search_panel = ctk.CTkFrame(
-    top_section, fg_color=BG_CARD, width=450, height=80)
-search_panel.pack(side="right", padx=(30, 0), pady=(5, 2))
-
+search_panel = ctk.CTkFrame(top_section, fg_color=BG_CARD, width=350, height=80, corner_radius=10)
+search_panel.pack(side="right", padx=(10, 0), pady=(5, 2))
 search_panel.pack_propagate(False)
 
-ctk.CTkLabel(search_panel, text="Live Search", font=("Arial", 20, "bold")).pack(
-    anchor="w", padx=10, pady=(7, 0))
+ctk.CTkLabel(search_panel, text="Search", font=("Arial", 14)).pack(anchor="w", padx=15, pady=(8, 0))
 
-search_entry = ctk.CTkEntry(
-    search_panel,
-    placeholder_text="Serial Number",
-    fg_color="white",
-    text_color="black",
-    border_color=GREEN_BORDER
-)
-search_entry.pack(fill="x", padx=10, pady=5)
+search_field_container = ctk.CTkFrame(search_panel, fg_color="white", corner_radius=8, height=35)
+search_field_container.pack(fill="x", padx=15, pady=(2, 8))
+search_field_container.pack_propagate(False)
 
-# =====================================================
-# BACKGROUND CONTAINER (Single Card)
-# =====================================================
-bg_container = ctk.CTkFrame(
-    container,
-    fg_color=BG_CARD,       # single container color
-    corner_radius=15
-)
+search_input = ctk.CTkEntry(search_field_container, placeholder_text="151219", fg_color="transparent", border_width=0, text_color="black")
+search_input.pack(side="left", fill="both", expand=True, padx=(10, 0))
+
+try:
+    search_icon_img = ctk.CTkImage(Image.open(r"assets\search_icon.png"), size=(18, 18))
+    search_icon = ctk.CTkLabel(search_field_container, text="", image=search_icon_img, fg_color="transparent")
+except Exception:
+    search_icon = ctk.CTkLabel(search_field_container, text="🔍", text_color="black", font=("Arial", 16), fg_color="transparent")
+
+search_icon.pack(side="right", padx=(0, 12))
+
+def open_live_search(initial_text=""):
+    global live_search_popup
+    if live_search_popup and live_search_popup.winfo_exists():
+        live_search_popup.destroy()
+
+    live_search_popup = ctk.CTkToplevel(app)
+    popup = live_search_popup
+    popup.title("Live Search")
+    popup_width, popup_height = 850, 500
+    app_x, app_y = app.winfo_x(), app.winfo_y()
+    app_w, app_h = app.winfo_width(), app.winfo_height()
+    popup.geometry(f"{popup_width}x{popup_height}+{app_x + (app_w//2) - (popup_width//2)}+{app_y + (app_h//2) - (popup_height//2)}")
+    popup.minsize(600, 400)
+    popup.configure(fg_color=BG_MAIN)
+    popup.after(200, lambda: popup.focus_force())
+
+    def on_close():
+        global live_search_popup
+        if live_search_popup:
+            live_search_popup.destroy()
+            live_search_popup = None
+            
+    popup.protocol("WM_DELETE_WINDOW", on_close)
+
+    top_frame = ctk.CTkFrame(live_search_popup, fg_color="transparent")
+    top_frame.pack(fill="x", padx=20, pady=(20, 10))
+
+    top_frame.grid_columnconfigure(0, weight=1)
+    top_frame.grid_columnconfigure(1, weight=1)
+    top_frame.grid_columnconfigure(2, weight=1)
+
+    search_box_container = ctk.CTkFrame(top_frame, fg_color=BG_PANEL, corner_radius=8)
+    search_box_container.grid(row=0, column=0, sticky="w")
+
+    label_serial = ctk.CTkLabel(search_box_container, text="Serial Number", font=("Arial", 14, "bold"), text_color="white")
+    label_serial.pack(anchor="center", padx=15, pady=(5, 0))
+
+    search_entry_popup = ctk.CTkEntry(search_box_container, fg_color="white", text_color="black", width=220, height=32, border_width=0, font=("Arial", 14), justify="center")
+    search_entry_popup.pack(anchor="center", padx=15, pady=(2, 10))
+    search_entry_popup.insert(0, initial_text)
+    search_entry_popup.focus()
+
+    table_container_popup = ctk.CTkFrame(live_search_popup, fg_color=BG_PANEL, corner_radius=10)
+    table_container_popup.pack(fill="both", expand=True, padx=20, pady=(10, 20))
+
+    header_frame = ctk.CTkFrame(table_container_popup, fg_color="transparent")
+    header_frame.pack(fill="x", padx=10, pady=(10, 5))
+
+    headers = ["Date Received", "Name", "ID Type", "Status", "Date Printed"]
+    col_weights = [1, 2, 1, 1, 1]
+    
+    for i, h in enumerate(headers):
+        header_frame.grid_columnconfigure(i, weight=col_weights[i], uniform="col")
+        ctk.CTkLabel(header_frame, text=h, font=("Arial", 14, "bold"), text_color="white", anchor="w").grid(row=0, column=i, padx=15, sticky="ew")
+
+    table_body = ctk.CTkScrollableFrame(table_container_popup, fg_color="white", corner_radius=5)
+    table_body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+    
+    selected_row = {"frame": None, "labels": []}
+    current_rows = []
+
+    def fetch_db_data(query_text=""):
+        data = []
+        try:
+            conn = psycopg2.connect(**DB_CONFIG)
+            cur = conn.cursor()
+            q = f"%{query_text}%"
+            cur.execute("""SELECT TO_CHAR(date_received, 'MM/DD/YYYY'), rank_name_serial, id_type, status FROM military_records WHERE rank_name_serial ILIKE %s OR TO_CHAR(date_received, 'MM/DD/YYYY') ILIKE %s""", (q, q))
+            for row in cur.fetchall():
+                r = list(row)
+                r[3] = r[3] if r[3] else "Pending"
+                r.append(r[0] if r[3] == "Printed" else "Not Yet Printed")
+                data.append(r)
+            cur.execute("""SELECT TO_CHAR(date_received, 'MM/DD/YYYY'), dependent_first_name, id_type, status FROM dependent_records WHERE dependent_first_name ILIKE %s OR mil_rank_name_serial ILIKE %s OR TO_CHAR(date_received, 'MM/DD/YYYY') ILIKE %s""", (q, q, q))
+            for row in cur.fetchall():
+                r = list(row)
+                r[3] = r[3] if r[3] else "Pending"
+                r.append(r[0] if r[3] == "Printed" else "Not Yet Printed")
+                data.append(r)
+            cur.close()
+            conn.close()
+        except Exception:
+            pass
+        return data
+
+    def on_row_click(r_frame, r_labels):
+        if selected_row["frame"]:
+            selected_row["frame"].configure(fg_color="transparent")
+            for w in selected_row["labels"]: w.configure(text_color=BG_PANEL)
+        r_frame.configure(fg_color=BG_CARD)
+        for w in r_labels: w.configure(text_color="white")
+        selected_row["frame"], selected_row["labels"] = r_frame, r_labels
+
+    def update_table(event=None):
+        query = search_entry_popup.get().lower()
+        for row_widget in current_rows: 
+            row_widget.destroy()
+        current_rows.clear()
+        selected_row["frame"] = None
+        selected_row["labels"] = []
+        
+        filtered_data = fetch_db_data(query)
+        for row in filtered_data:
+            row_frame = ctk.CTkFrame(table_body, fg_color="transparent", corner_radius=5)
+            row_frame.pack(fill="x", padx=5, pady=2)
+            current_rows.append(row_frame)
+            
+            for i in range(len(headers)): 
+                row_frame.grid_columnconfigure(i, weight=col_weights[i], uniform="col")
+                
+            row_labels = []
+            for c, value in enumerate(row):
+                lbl = ctk.CTkLabel(row_frame, text=str(value), text_color=BG_PANEL, font=("Arial", 13), anchor="w", cursor="hand2")
+                lbl.grid(row=0, column=c, padx=10, pady=8, sticky="ew")
+                lbl.bind("<Button-1>", lambda e, f=row_frame, lbls=row_labels: on_row_click(f, lbls))
+                row_labels.append(lbl)
+                
+            row_frame.bind("<Button-1>", lambda e, f=row_frame, lbls=row_labels: on_row_click(f, lbls))
+
+    search_entry_popup.bind("<KeyRelease>", update_table)
+    update_table() 
+
+def on_search_trigger(event=None):
+    global live_search_popup
+    app.focus_set()
+    if live_search_popup is None or not live_search_popup.winfo_exists():
+        open_live_search(search_input.get())
+        search_input.delete(0, "end")
+
+search_input.bind("<Return>", on_search_trigger)
+search_icon.bind("<Button-1>", on_search_trigger)
+
+bg_container = ctk.CTkFrame(container, fg_color=BG_CARD, corner_radius=15)
 bg_container.pack(fill="both", expand=True, padx=10, pady=(5, 10))
 
-# =====================================================
-# MAIN MENU ROW
-# =====================================================
-main_menu = ctk.CTkFrame(bg_container, fg_color="transparent")
+main_menu = ctk.CTkFrame(bg_container, fg_color="transparent", height=60)
 main_menu.pack(fill="x", padx=10, pady=(15, 5))
 
-# Main menu Frame
-status_applicant = ctk.CTkFrame(
-    main_menu, fg_color=BG_PANEL, width=755, height=60)
-status_applicant.pack(side="left", padx=3)
+status_applicant = ctk.CTkFrame(main_menu, fg_color=BG_PANEL, height=50)
+status_applicant.pack(side="left", padx=(0, 5), expand=True, fill="x")
 status_applicant.pack_propagate(False)
 
-ctk.CTkLabel(
-    status_applicant,
-    text="MAIN MENU",
-    font=("Arial", 25, "bold")
-).pack(anchor="w", padx=10, pady=20)
+ctk.CTkLabel(status_applicant, text="MONITORING", font=("Arial", 22, "bold"), text_color="white").pack(side="left", padx=20, pady=10)
 
-# ======================================================
-# Add Request Button
-# ======================================================
+def go_add_request():
+    app.destroy()
+    subprocess.Popen([sys.executable, "military_dependent_id.py", display_name])
+
 add_request_btn = ctk.CTkButton(
     main_menu,
     text="+ Add Request",
-    fg_color="#90EE90",   # light green similar to your screenshot
+    fg_color="#90EE90",
+    hover_color="#7bcc7b",
     text_color="black",
-    width=180,
-    height=59.5,
+    width=160,
+    height=50,
     corner_radius=8,
     cursor="hand2",
-    font=("Arial", 15, "bold")
+    font=("Arial", 14, "bold"),
+    command=go_add_request
 )
-add_request_btn.pack(side="left", padx=(3, 5))
+add_request_btn.pack(side="left", padx=(10, 5))
 
-# TIME 
-time_box = ctk.CTkFrame(main_menu, fg_color=BG_PANEL, width=290, height=60)
-time_box.pack(side="right", padx=2)
+time_box = ctk.CTkFrame(main_menu, fg_color=BG_PANEL, width=280, height=50)
+time_box.pack(side="right", padx=(5, 0))
 time_box.pack_propagate(False)
 
-# separate labels for date and time
-date_label = ctk.CTkLabel(time_box, font=("Arial", 13, "bold"))
-date_label.pack(side="left", padx=(16, 0), pady=5)
-separator = ctk.CTkLabel(time_box, text="|")
-separator.pack(side="left", padx=5)
-time_label = ctk.CTkLabel(time_box, font=("Arial", 13))
-time_label.pack(side="left", padx=(0, 5), pady=5)
+time_label_combined = ctk.CTkLabel(time_box, text="", font=("Arial", 14, "bold"), text_color="white")
+time_label_combined.pack(fill="both", expand=True, padx=10)
 
-
-def update_time():
+def update_time_and_date():
     now = datetime.now()
-    date_text = now.strftime("%b-%d-%Y")        # e.g., Mar-07-2026
-    time_text = now.strftime("%H:%M:%S")  # 24-hour format, e.g., 21:41:12
+    date_time_string = now.strftime("%b-%d-%Y : %I:%M:%S %p")
+    time_label_combined.configure(text=date_time_string)
+    app.after(1000, update_time_and_date)
 
-    # Append "H" instead of AM/PM
-    time_text += " H"
-    
-    date_label.configure(text=date_text)
-    time_label.configure(text=time_text)
-    app.after(1000, update_time)
+update_time_and_date()
 
-update_time()
-import customtkinter as ctk
-from tkinter import ttk
-
-# =====================================================
-# BODY
-# =====================================================
 body = ctk.CTkFrame(bg_container, fg_color="transparent")
 body.pack(fill="both", expand=True, padx=15, pady=(10, 15))
 
-# MAIN FORM FRAME
-form_frame = ctk.CTkFrame(body, fg_color=BG_PANEL)
-form_frame.pack(fill="both", expand=True)
-form_frame.pack_propagate(False)
+table_outer = ctk.CTkFrame(body, fg_color="#556b55", corner_radius=0)
+table_outer.pack(fill="both", expand=True)
 
-# ================================
-# Scrollable Table Container
-# ================================
-table_container = ctk.CTkFrame(form_frame, fg_color=BG_PANEL)
-table_container.pack(fill="both", expand=True, padx=10, pady=10)
+table_scroll = ctk.CTkScrollableFrame(table_outer, fg_color="transparent", corner_radius=0)
+table_scroll.pack(fill="both", expand=True, padx=(0, 1), pady=(0, 1))
 
-# =====================================================
-# TREEVIEW STYLE
-# =====================================================
-style = ttk.Style()
-style.theme_use("default")
+grid_frame = ctk.CTkFrame(table_scroll, fg_color="#556b55", corner_radius=0)
+grid_frame.pack(fill="both", expand=True)
 
-style.configure(
-    "Custom.Treeview.Heading",
-    background="#FFD966",
-    foreground="black",
-    relief="raised",
-    font=("Arial", 12, "bold"),
-    padding=(10, 10)   # (horizontal, vertical)
-)
-
-style.configure(
-    "Custom.Treeview.Heading",
-    background="#FFD966",
-    foreground="black",
-    relief="raised",
-    font=("Arial", 12, "bold")
-)
-
-style.map(
-    "Custom.Treeview",
-    background=[('selected', '#3399FF')],
-    foreground=[('selected', 'white')]
-)
-
-# =====================================================
-# TABLE COLUMNS
-# =====================================================
 columns = [
-    "SOS", "MLR", "CCR", "AUTHENTICATION", "DATE RECEIVED",
-    "LAST NAME", "SERIAL NUMBER", "UNIT", "PREPARED BY", "PURPOSE",
-    "DRAFTER", "CHECKER", "B.NCO", "PROOF READER", "C.RECORDS IN", "C.RECORDS OUT", "APA IN", "APA OUT",
-    "CONTROL NUMBER", "CLAIMED BY", "DATE CLAIMED"
+    "Date Received", "Name", "Applicant ID Type", "Unit", 
+    "Applicant Request Type", "ID Type", "Request Type", "Status", "Date Printed"
 ]
+weights = [2, 5, 2, 1, 2, 2, 4, 2, 2]
 
-# =====================================================
-# CREATE TREEVIEW
-# =====================================================
-tree = ttk.Treeview(
-    table_container,
-    columns=columns,
-    show="headings",
-    style="Custom.Treeview"
-)
+for i, w in enumerate(weights):
+    grid_frame.grid_columnconfigure(i, weight=w, uniform="col")
 
-for col in columns:
-    tree.heading(col, text=col)
-    tree.column(col, anchor="center", width=120)
+for i, col in enumerate(columns):
+    cell = ctk.CTkFrame(grid_frame, fg_color="#107c14", corner_radius=0, height=45)
+    cell.grid(row=0, column=i, sticky="nsew", padx=(1, 0), pady=(1, 0))
+    cell.grid_propagate(False)
+    lbl = ctk.CTkLabel(cell, text=col, font=("Arial", 11, "bold"), text_color="white")
+    lbl.pack(expand=True, fill="both", padx=2, pady=2)
 
-# =====================================================
-# SCROLLBARS
-# =====================================================
-vsb = ctk.CTkScrollbar(
-    table_container,
-    orientation="vertical",
-    fg_color="transparent",
-    button_color="#3A3A3A",
-    width=8,
-    corner_radius=5
-)
+def get_monitoring_data():
+    db_data = []
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT TO_CHAR(date_received, 'MM/DD/YYYY'), 
+                   rank_name_serial, 
+                   'Military ID', 
+                   unit, 
+                   applicant_type, 
+                   id_type, 
+                   request_type, 
+                   status 
+            FROM military_records
+            ORDER BY id DESC
+        """)
+        for row in cur.fetchall():
+            r = list(row)
+            r[7] = r[7] if r[7] else "Pending"
+            r.append(r[0] if r[7] == "Printed" else "Not Yet Printed")
+            db_data.append(r)
+            
+        cur.execute("""
+            SELECT TO_CHAR(date_received, 'MM/DD/YYYY'), 
+                   dependent_first_name || ' (' || mil_rank_name_serial || ')', 
+                   'Dependent ID', 
+                   unit, 
+                   'N/A', 
+                   id_type, 
+                   request_type, 
+                   status 
+            FROM dependent_records
+            ORDER BY id DESC
+        """)
+        for row in cur.fetchall():
+            r = list(row)
+            r[7] = r[7] if r[7] else "Pending"
+            r.append(r[0] if r[7] == "Printed" else "Not Yet Printed")
+            db_data.append(r)
+            
+        cur.close()
+        conn.close()
+    except Exception:
+        pass
+    return db_data
 
-hsb = ctk.CTkScrollbar(
-    table_container,
-    orientation="horizontal",
-    fg_color="transparent",
-    button_color="#3A3A3A",
-    width=8,
-    corner_radius=5
-)
+table_data = get_monitoring_data()
+total_display_rows = max(12, len(table_data))
 
-tree.configure(
-    yscrollcommand=vsb.set,
-    xscrollcommand=hsb.set
-)
+def on_main_row_click(frames):
+    global selected_main_row
+    for f in selected_main_row:
+        f.configure(fg_color=BG_PANEL)
+    for f in frames:
+        f.configure(fg_color=BG_CARD)
+    selected_main_row = frames
 
-vsb.configure(command=tree.yview)
-hsb.configure(command=tree.xview)
-
-# GRID LAYOUT
-tree.grid(row=0, column=0, sticky="nsew")
-vsb.grid(row=0, column=1, sticky="ns", padx=(2, 0))
-hsb.grid(row=1, column=0, sticky="ew", pady=(0, 2))
-
-table_container.grid_rowconfigure(0, weight=1)
-table_container.grid_columnconfigure(0, weight=1)
-
-# =====================================================
-# AUTO COLUMN SIZE BASED ON CONTENT
-# =====================================================
-def auto_size_columns():
-    font = tkFont.Font()
-
-    for col in columns:
-        max_width = font.measure(col)
-
-        for item in tree.get_children():
-            value = tree.set(item, col)
-            width = font.measure(str(value))
-            if width > max_width:
-                max_width = width
-
-        tree.column(col, width=max_width + 40)
-
-
-# =====================================================
-# SAMPLE DATA
-# =====================================================
-sample_data = [
-    ("1","1","0","0","2026-01-01","O3 EMIA","O-151912","ARMOR","PVT MIQUE","GHQ LOAN/ETAD",
-     "3/9/2026","3/9/2026","3/9/2025","3/9/2026","3/9/2026","3/10/2026","3/9/2026","3/9/2026","2603-10-34510",
-     "CPT EMIA","3/10/2026"),
-]
-
-for row in sample_data:
-    tree.insert("", "end", values=row)
-
-    style.configure(
-    "Custom.Treeview",
-    background="white",
-    foreground="black",
-    rowheight=50,
-    fieldbackground="white",
-    bordercolor="black",
-    borderwidth=1,
-    font=("Arial", 10)  # <-- change font size here
-)
-
-# Auto size columns after inserting data
-auto_size_columns()
-
-# =====================================================
-# AUTO HIDE SCROLLBARS
-# =====================================================
-def update_scrollbars():
-    if tree.get_children():
-        last_item = tree.get_children()[-1]
-        bbox = tree.bbox(last_item)
-        if bbox and bbox[3] > tree.winfo_height():
-            vsb.grid()
-        else:
-            vsb.grid_remove()
-
-    total_width = sum(tree.column(col, width=None) for col in columns)
-
-    if total_width > tree.winfo_width():
-        hsb.grid()
+for r in range(1, total_display_rows + 1):
+    if r <= len(table_data):
+        row_data = table_data[r-1]
     else:
-        hsb.grid_remove()
+        row_data = [""] * len(columns)
+        
+    row_frames = []
+    for c, val in enumerate(row_data):
+        cell = ctk.CTkFrame(grid_frame, fg_color=BG_PANEL, corner_radius=0, height=55)
+        cell.grid(row=r, column=c, sticky="nsew", padx=(1, 0), pady=(1, 0))
+        cell.grid_propagate(False)
+        row_frames.append(cell)
+        
+        if not val:
+            continue
+        
+        if c == 0:
+            pill = ctk.CTkLabel(cell, text=val, fg_color="#374151", text_color="white", corner_radius=15, width=90, height=28, font=("Arial", 11, "bold"))
+            pill.place(relx=0.5, rely=0.5, anchor="center")
+            
+        elif c == 7:
+            if val == "Printed":
+                pill_color = "#16a34a"
+                text_color = "white"
+            elif val == "Printing":
+                pill_color = "#facc15"
+                text_color = "black"
+            else:
+                pill_color = "#4b5563"
+                text_color = "white"
+            
+            pill = ctk.CTkLabel(cell, text=val, fg_color=pill_color, text_color=text_color, corner_radius=8, width=90, height=28, font=("Arial", 11, "bold"))
+            pill.place(relx=0.5, rely=0.5, anchor="center")
+            
+        elif c == 8 and val != "Not Yet Printed":
+            pill = ctk.CTkLabel(cell, text=val, fg_color="#374151", text_color="white", corner_radius=15, width=90, height=28, font=("Arial", 11, "bold"))
+            pill.place(relx=0.5, rely=0.5, anchor="center")
+            
+        elif c == 8 and val == "Not Yet Printed":
+            lbl = ctk.CTkLabel(cell, text=val, font=("Arial", 11), text_color="white")
+            lbl.place(relx=0.5, rely=0.5, anchor="center")
+            
+        elif c == 1:
+            lbl = ctk.CTkLabel(cell, text=val, font=("Arial", 11), text_color="white", anchor="w")
+            lbl.pack(expand=True, fill="both", padx=15)
+            
+        else:
+            lbl = ctk.CTkLabel(cell, text=val, font=("Arial", 11), text_color="white")
+            lbl.place(relx=0.5, rely=0.5, anchor="center")
 
-def on_update(event=None):
-    update_scrollbars()
+    for f in row_frames:
+        f.bind("<Button-1>", lambda e, fr=row_frames: on_main_row_click(fr))
+        for child in f.winfo_children():
+            child.bind("<Button-1>", lambda e, fr=row_frames: on_main_row_click(fr))
 
-table_container.bind("<Configure>", on_update)
-tree.bind("<Configure>", on_update)
+footer = ctk.CTkFrame(bg_container, fg_color=BG_PANEL)
+footer.pack(fill="x", padx=15, pady=(0, 10))
 
-# =====================================================
-# FOOTER
-# =====================================================
-footer = ctk.CTkFrame(bg_container, fg_color=BG_PANEL, height=60)
+footer.grid_columnconfigure(0, weight=0)
+footer.grid_columnconfigure(1, weight=1)
 
+logo_frame_footer = ctk.CTkFrame(footer, fg_color="transparent")
+logo_frame_footer.grid(row=0, column=0, padx=(10, 5), pady=15, sticky="w")
 
-
-
-footer.pack(fill="x", padx=15, pady=(0, 15))
-# logos on left side of footer
-logo_frame_footer = ctk.CTkFrame(footer, fg_color=BG_PANEL)
-logo_frame_footer.pack(side="left", padx=5)
 try:
     rtu_img = ctk.CTkImage(Image.open(r"assets\rtu_logo.png"), size=(30, 30))
+    ctk.CTkLabel(logo_frame_footer, image=rtu_img, text="").pack(side="left", padx=5)
 except Exception:
-    rtu_img = None
+    ctk.CTkLabel(logo_frame_footer, text="RTU LOGO", text_color="#003366", font=("Arial", 12, "bold")).pack(side="left", padx=5)
+
 try:
     ics_img = ctk.CTkImage(Image.open(r"assets\ics_logo.png"), size=(30, 30))
+    ctk.CTkLabel(logo_frame_footer, image=ics_img, text="").pack(side="left", padx=5)
 except Exception:
-    ics_img = None
+    ctk.CTkLabel(logo_frame_footer, text="ICS LOGO", text_color="#330066", font=("Arial", 12, "bold")).pack(side="left", padx=5)
 
-if rtu_img:
-    ctk.CTkLabel(logo_frame_footer, image=rtu_img,
-                 text="").pack(side="left", padx=2)
-else:
-    ctk.CTkLabel(logo_frame_footer, text="RTU").pack(side="left", padx=2)
-if ics_img:
-    ctk.CTkLabel(logo_frame_footer, image=ics_img,
-                 text="").pack(side="left", padx=2)
-else:
-    ctk.CTkLabel(logo_frame_footer, text="ICS").pack(
-        side="left", padx=2, pady=1)
+footer_text_str = "© 2026 Records Monitoring System | Developed by the students of Institute of Computer Studies of Rizal Technological University — Frinz Euan Esguerra, Jayvette Cater, Danlie Dox Finez, Kurt Brian Garrovillas, Marvin Luis Alfonso Guevarra, Rhenz Stephen Respondo | For the Office of the Adjutant, Philippine Army."
 
-ctk.CTkLabel(
+footer_text = ctk.CTkLabel(
     footer,
-text = (
-    "© 2026 Records Monitoring System Developed by the students of the Institute of Computer Studies, Rizal Technological University: Frinz Euan Esguerra, Jayvette Cater, Danlie Dox Finez, Kurt Brian Garrovillas, \n"
-    "Marvin Luis Alfonso Guevarra, and Rhenz Stephen Respondo | For the Office of the Adjutant, Philippine Army."
-),
+    text=footer_text_str,
     justify="left",
-    font=("Arial", 10),
-    wraplength=1000
-).pack(side="left", pady=15)
+    anchor="w",
+    font=("Arial", 9),
+    width=10  
+)
+footer_text.grid(row=0, column=1, padx=(5, 20), pady=15, sticky="ew")
+
+def update_wraplength(event):
+    if str(event.widget) == str(app):
+        safe_width = max(100, app.winfo_width() - 220)
+        if footer_text.cget("wraplength") != safe_width:
+            footer_text.configure(wraplength=safe_width)
+
+app.bind("<Configure>", update_wraplength)
 
 app.mainloop()
