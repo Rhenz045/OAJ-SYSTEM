@@ -1,1 +1,2 @@
-SELECT * FROM military_records;
+SELECT * FROM dependent_records;
+;

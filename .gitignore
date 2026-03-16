@@ -1,1 +1,10 @@
+# Virtual environments
 venv/
+env/
+
+# Environment variables (SUPER IMPORTANT)
+.env
+
+# Python cache files (Keeps your repo clean)
+__pycache__/
+*.pyc
